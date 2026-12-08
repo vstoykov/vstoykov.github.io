@@ -410,6 +410,9 @@
         event.preventDefault();
         window.history.pushState(null, null, href === '#home' ? window.location.pathname : href);
         navigateToTab(href);
+        if (href === '#blog') {
+          blog.listIndex(false);
+        }
       });
     });
 
