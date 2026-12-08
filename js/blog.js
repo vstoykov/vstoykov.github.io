@@ -27,12 +27,8 @@
             this.$categoryCard.addClass('d-none');
         }
         $(document).on('show.bs.tab', 'a[data-bs-toggle="pill"]', function (e) {
-            var isBlogTab = $(e.target).attr('href') === this.hashPrefix;
             if (this.$categoryCard) {
-                this.$categoryCard.toggleClass('d-none', !isBlogTab);
-            }
-            if (isBlogTab && window.location.hash === this.hashPrefix) {
-                this.listIndex(false);
+                this.$categoryCard.toggleClass('d-none', $(e.target).attr('href') !== this.hashPrefix);
             }
         }.bind(this));
         this.setupHashListener();
