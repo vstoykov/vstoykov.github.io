@@ -23,6 +23,8 @@
       .card-columns > * {flex: 0 1 100%;}
     }
     .card.img-fluid {min-height: 100px;}
+    .blog-entry-content img {max-width: 100%; height: auto;}
+    .blog-entry-content pre {overflow-x: auto;}
   </style>
 </head>
 <body class="bg-light pb-5">
@@ -54,7 +56,7 @@
               <a class="nav-link" href="#contacts" data-bs-toggle="pill" role="tab">Contact</a>
             </li>
             <li class="nav-item">
-              <a class="nav-link" href="https://stoykov.tk/blog/">Blog</a>
+              <a class="nav-link" href="#blog" data-bs-toggle="pill" role="tab">Blog</a>
             </li>
           </ul>
         </div>
@@ -303,6 +305,33 @@
                 </dl>
               </address>
             </section>
+            <section class="tab-pane fade" id="blog" role="tabpanel">
+              <div class="article">
+                <h1 id="blog_title">Blog</h1>
+                <div class="content">
+                  <nav aria-label="blog breadcrumb">
+                    <ol class="breadcrumb">
+                      <li class="breadcrumb-item"><a href="#blog" class="backToBlog">Blog</a></li>
+                      <li class="breadcrumb-item active" aria-current="page"></li>
+                    </ol>
+                  </nav>
+
+                  <div class="row">
+                    <div class="col-lg-8">
+                      <div id="blog_entries"></div>
+                      <nav id="blog_pagination" aria-label="Blog pages"></nav>
+                      <a href="#blog" class="backToBlog btn btn-primary">Back to Blog</a>
+                    </div>
+                    <div class="col-lg-4">
+                      <div class="card">
+                        <h5 class="card-header">Categories</h5>
+                        <div id="blog_categories"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
         </main>
         <aside class="col-lg-3">
@@ -347,6 +376,7 @@
           integrity="sha384-Lne/cyB5E/fomfpQYzwjLyFj1QDpX9LcsszeGdWhRIBO2M26veiIKnHNRU0CC9Mw"
           crossorigin="anonymous"></script>
   <script type="text/javascript" src="js/gallery.js"></script>
+  <script type="text/javascript" src="js/blog.js"></script>
   <script type="text/javascript">
   $(function() {
     var galleries = new Galleries({
@@ -360,6 +390,18 @@
         hashPrefix: '#gallery'
     });
     galleries.loadData();
+
+    var blog = new Blog({
+        apiUrl: 'https://associated-wendye-vstoykov-1ab75c6b.koyeb.app/blog/',
+        element: '#blog_entries',
+        pagination: '#blog_pagination',
+        categoryNav: '#blog_categories',
+        title: '#blog_title',
+        backButtons: '.backToBlog',
+        breadcrumb: 'nav[aria-label="blog breadcrumb"]',
+        hashPrefix: '#blog'
+    });
+    blog.loadData();
 
     // Cache for Tab instances - scoped and renamed
     const tabsMap = new Map();
