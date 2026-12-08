@@ -22,6 +22,13 @@
         this.$backButtons = $(this.options.backButtons);
         this.hashPrefix = this.options.hashPrefix || '#blog';
         this.$article = null;
+        this.$categoryCard = this.options.categoryCard ? $(this.options.categoryCard) : null;
+        if (this.$categoryCard) {
+            this.$categoryCard.addClass('d-none');
+            $(document).on('show.bs.tab', 'a[data-bs-toggle="pill"]', function (e) {
+                this.$categoryCard.toggleClass('d-none', $(e.target).attr('href') !== this.hashPrefix);
+            }.bind(this));
+        }
         this.setupHashListener();
 
         this.$backButtons.on('click', function (e) {

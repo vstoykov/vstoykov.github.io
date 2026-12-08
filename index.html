@@ -316,25 +316,19 @@
                     </ol>
                   </nav>
 
-                  <div class="row">
-                    <div class="col-lg-8">
-                      <div id="blog_entries"></div>
-                      <nav id="blog_pagination" aria-label="Blog pages"></nav>
-                      <a href="#blog" class="backToBlog btn btn-primary">Back to Blog</a>
-                    </div>
-                    <div class="col-lg-4">
-                      <div class="card">
-                        <h5 class="card-header">Categories</h5>
-                        <div id="blog_categories"></div>
-                      </div>
-                    </div>
-                  </div>
+                  <div id="blog_entries"></div>
+                  <nav id="blog_pagination" aria-label="Blog pages"></nav>
+                  <a href="#blog" class="backToBlog btn btn-primary">Back to Blog</a>
                 </div>
               </div>
             </section>
           </div>
         </main>
         <aside class="col-lg-3">
+          <div class="card mb-4 d-none" id="blog_categories_card">
+            <h5 class="card-header">Categories</h5>
+            <div id="blog_categories"></div>
+          </div>
           <div class="card mb-4">
             <h5 class="card-header">Favourite Quote</h5>
             <blockquote class="card-body">
@@ -396,6 +390,7 @@
         element: '#blog_entries',
         pagination: '#blog_pagination',
         categoryNav: '#blog_categories',
+        categoryCard: '#blog_categories_card',
         title: '#blog_title',
         backButtons: '.backToBlog',
         breadcrumb: 'nav[aria-label="blog breadcrumb"]',
