@@ -128,6 +128,13 @@
             this.listIndex(false);
             return;
         }
+        var page = 1;
+        var queryIndex = hash.indexOf('?');
+        if (queryIndex !== -1) {
+            var params = new URLSearchParams(hash.substring(queryIndex + 1));
+            page = Math.max(1, parseInt(params.get('page'), 10) || 1);
+            hash = hash.substring(0, queryIndex);
+        }
         var parts = hash.substring(this.hashPrefix.length + 1).split('/').filter(Boolean);
         if (parts.length >= 2) {
             var entry = this.entries.find(item => item.slug === parts[1] && item.category && item.category.slug === parts[0]);
@@ -139,11 +146,22 @@
         if (parts.length >= 1) {
             var category = this.categories.find(item => item.slug === parts[0]);
             if (category) {
-                this.showCategory(category, false);
+                this.showCategory(category, false, page);
                 return;
             }
         }
-        this.listIndex(false);
+        this.listIndex(false, page);
+    };
+
+    Blog.prototype.pageUrl = function (page) {
+        var url = this.hashPrefix;
+        if (this.currentCategory) {
+            url += '/' + this.currentCategory.slug;
+        }
+        if (page > 1) {
+            url += '?page=' + page;
+        }
+        return url;
     };
 
     Blog.prototype.filteredEntries = function () {
@@ -171,6 +189,9 @@
         var pages = Math.max(1, Math.ceil(entries.length / this.pageSize));
         if (this.page > pages) {
             this.page = pages;
+        }
+        if (this.page < 1) {
+            this.page = 1;
         }
         var start = (this.page - 1) * this.pageSize;
         this.$element.html('').append($.map(entries.slice(start, start + this.pageSize), this.renderEntryCard.bind(this)));
@@ -212,7 +233,7 @@
         var i;
         for (i = 1; i <= pages; i++) {
             items.push($('<li class="page-item' + (i === this.page ? ' active' : '') + '">').append(
-                $('<a class="page-link" href="#">').attr('data-page', i).text(i)
+                $('<a class="page-link">').attr('href', this.pageUrl(i)).attr('data-page', i).text(i)
             ));
         }
         items.push(this.pageItem('\u203a', this.page + 1, this.page === pages));
@@ -224,7 +245,7 @@
         if (disabled) {
             $item.append($('<span class="page-link">').text(label));
         } else {
-            $item.append($('<a class="page-link" href="#">').attr('data-page', page).text(label));
+            $item.append($('<a class="page-link">').attr('href', this.pageUrl(page)).attr('data-page', page).text(label));
         }
         return $item;
     };
@@ -233,6 +254,7 @@
         var pages = Math.max(1, Math.ceil(this.filteredEntries().length / this.pageSize));
         this.page = Math.min(Math.max(1, page), pages);
         this.renderEntries();
+        window.history.pushState(null, null, this.pageUrl(this.page));
         window.scrollTo(0, 0);
     };
 
@@ -313,11 +335,12 @@
         }
     };
 
-    Blog.prototype.showCategory = function (category, updateHash) {
+    Blog.prototype.showCategory = function (category, updateHash, page) {
         this.currentCategory = category;
-        this.page = 1;
+        this.page = page || 1;
         this.hideArticle();
         this.renderEntries();
+        window.scrollTo(0, 0);
         this.$title.text(category.title);
         $('.breadcrumb-item.active', this.$breadcrumb).text(category.title);
         this.$breadcrumb.css('visibility', 'visible');
@@ -327,9 +350,9 @@
         }
     };
 
-    Blog.prototype.listIndex = function (updateHash) {
+    Blog.prototype.listIndex = function (updateHash, page) {
         this.currentCategory = null;
-        this.page = 1;
+        this.page = page || 1;
         this.hideArticle();
         this.renderEntries();
         this.$title.text(this.listIndexTitle);

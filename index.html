@@ -430,7 +430,7 @@
     });
 
     function navigateToTab(hash) {
-      const baseHash = hash.split('/')[0];
+      const baseHash = hash.split(/[/?]/)[0];
       const tab = tabsMap.get(baseHash) || tabsMap.get(hash);
       
       if (tab) {
