@@ -418,6 +418,10 @@
 
       tabLink.addEventListener('click', function(event) {
         event.preventDefault();
+        const navbarCollapse = document.getElementById('navbarResponsive');
+        if (navbarCollapse.classList.contains('show')) {
+          bootstrap.Collapse.getOrCreateInstance(navbarCollapse).hide();
+        }
         window.history.pushState(null, null, href === '#home' ? window.location.pathname : href);
         navigateToTab(href);
         if (href === '#blog') {
