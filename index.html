@@ -73,7 +73,7 @@
       </div>
     </nav>
   </header>
-  
+
   <div class="bg-light mb-5">
     <div class="container h-100">
       <div class="row">
@@ -86,11 +86,11 @@
                   <h1 class="display-1">Venelin Stoykov</h1>
                   <p class="h2">My personal experiments</p>
                 </header>
-                
+
                 <p>
                   This is a simple website used for frontend experiments.
                   It's main purpose is to be a theme preview of
-                  <a href="https://stoykov.tk">my personal blog</a>.
+                  <a href="#blog">my personal blog</a>.
                   And still there is a little bit information about me and
                   my projects. It can be a little bit autdated because my
                   purpose is not to support up to date content here, but
@@ -179,9 +179,9 @@
                        <li class="breadcrumb-item active" aria-current="page">Library</li>
                     </ol>
                   </nav>
-  
+
                   <div id="galleries_list" class="galleries-list card-columns"></div>
-  
+
                   <a href="#gallery" class="backToGalleries btn btn-primary">Back to Gallery</a>
                 </div>
               </div>
@@ -263,7 +263,7 @@
                   </div>
                 </div>
               </div>
-    
+
               <h2 class="h3">OpenSource project for which I'm their maintainer.</h2>
               <div class="projects-cards card-columns">
                 <div class="card">
@@ -297,19 +297,19 @@
               <header>
                 <h1>Contacts</h1>
               </header>
-                
+
               <p>If you want to conact with me you can do it in one of the following ways:</p>
               <address>
                 <dl>
                   <dt>FaceBook:</dt>
                   <dd><a href="https://www.facebook.com/vstoykov">facebook.com/vstoykov</a></dd>
-                  
+
                   <dt>Github:</dt>
                   <dd><a href="https://github.com/vstoykov">github.com/vstoykov</a></dd>
-                  
+
                   <dt>LinkedIn</dt>
                   <dd><a href="https://www.linkedin.com/in/venelin-stoykov-30a57968/">linkedin.com/in/venelin-stoykov-30a57968/</a></dd>
-                  
+
                   <dt>Phone:</dt>
                   <dd><a href="tel:+359878198710">(+359) 87 819 87 10</a></dd>
                 </dl>
@@ -348,10 +348,10 @@
           <div class="card my-4">
               <h5 class="card-header">Badges</h5>
               <iframe class="card-body text-center"
-                      name="acclaim-badge" 
-                      src="//www.youracclaim.com/embedded_badge/603bab50-c7a7-45c2-bec7-8cc4a088dcf2"
+                      name="credly-badge"
+                      src="https://www.credly.com/embedded_badge/603bab50-c7a7-45c2-bec7-8cc4a088dcf2"
                       id="embedded-badge-603bab50-c7a7-45c2-bec7-8cc4a088dcf2"
-                      title="View my verified achievement on Acclaim."
+                      title="View my verified Corda Developer Certificate on Credly."
                       allowtransparency="true"
                       frameborder="0"
                       marginwidth="0"
@@ -366,10 +366,10 @@
 
   <footer class="py-4 bg-dark text-white">
     <div class="container text-center">
-      Copyright Venelin Stoykov 2018
+      Copyright Venelin Stoykov 2026
     </div>
   </footer>
-  
+
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"
           integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
           crossorigin="anonymous"></script>
@@ -440,12 +440,12 @@
     function navigateToTab(hash) {
       const baseHash = hash.split(/[/?]/)[0];
       const tab = tabsMap.get(baseHash) || tabsMap.get(hash);
-      
+
       if (tab) {
         tab.show();
         window.scrollTo(0, 0);
       }
-      
+
       if (hash === '#home') {
         window.history.replaceState(null, null, window.location.pathname);
       }
