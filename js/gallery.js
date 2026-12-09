@@ -1,193 +1,165 @@
-/*globals jQuery, window */
-/*jslint plusplus: true, nomen: true, regexp: true, vars: true */
+import { esc, el, fadeIn } from './utils.js';
 
-(function ($) {
-    "use strict";
-
-    function Gallery (data) {
-      this.index = data.index;
-      this.slug = data.slug;
-      this.url = data.url;
-      this.title = data.title;
-      this.$element = null;
-      this.pictures = $.map(data.pictures, function (name) {
-        return {
-          src: this.url + name,
-          title: name.replace(/[_\-]/g, ' ').split('.')[0],
-          thumb: {
-            src: this.url + 'thumbs/' + name
-          }
-        };
-      }.bind(this));
-    };
-
-    Gallery.prototype.getThumbnailUrl = function () {
-      return this.pictures.length ? this.pictures[0].thumb.src : '';
-    }
-
-    Gallery.prototype.getElement = function () {
-        if (!this.$element) {
-          this.$element = this.render().hide().insertAfter(this.index.$element);
-          $('a', this.$element).venobox();
-        }
-        return this.$element;
-    };
-
-    Gallery.prototype.render = function () {
-      return $('<div>', {
-        'class': 'card-columns',
-        'id': 'gallery-' + this.slug,
-      }).append(
-        $.map(this.pictures, this.renderPicture.bind(this))
-      );
-    }
-
-    Gallery.prototype.renderPicture = function (picture) {
-      return $('<figure>').append(
-        $('<a>', {
-          'class': "card img-fluid",
-          'href': picture.src,
-          'title': picture.title,
-          'data-gall': this.slug,
-        }).append(
-          $('<img>', {
-            'src': picture.thumb.src,
-            'alt': picture.title,
-            'class': 'card-img-top'
-          })
-        )
-      );
-    }
-
-    function Galleries (options) {
-      this.options = options || {};
-      this.items = [];
-      this.$element = $(this.options.element);
-      this.$title = $(this.options.title);
-      this.listIndexTitle = this.$title.text();
-      this.$breadcrumb = $(this.options.breadcrumb);
-      this.$backButtons = $(this.options.backButtons);
-      this.hashPrefix = this.options.hashPrefix || '#gallery';
-      this.setupHashListener();
-
-      this.$backButtons.on('click', function(e) {
-        this.listIndex();
-        e.preventDefault();
-      }.bind(this));
-
-      this.$element.on('click', 'a[data-gallery]', function (e) {
-        var $card = $(e.currentTarget).closest('.card');
-        this.showGallery($card.data('gallery'));
-        e.preventDefault();
-      }.bind(this));
-    };
-
-    Galleries.prototype.loadData = function () {
-      $.ajax({
-        url: this.options.index,
-        context: this,
-        dataType: 'json',
-      }).done(function (response) {
-        this.items = $.map(response, function (data, slug) {
-          return new Gallery({
-            index: this,
-            slug: slug,
-            url: this.options.url + slug + '/',
-            title: data.title,
-            pictures: data.pictures
-          });
-        }.bind(this));
-        this.render();
-        this.handleHash();
-      }).fail(function () {
-        this.$element.html($('<div class="alert alert-danger" role="alert">').text('The gallery could not be loaded.'));
-      });
-    };
-
-    Galleries.prototype.setupHashListener = function() {
-      window.addEventListener('popstate', this.handleHash.bind(this));
-    };
-
-    Galleries.prototype.render = function () {
-      this.$element.html('');
-      var elements = $.map(this.items, this.renderGalleryCard.bind(this));
-      this.$element.append(elements);
-    }
-
-    Galleries.prototype.renderGalleryCard = function(gallery) {
-      var url = this.hashPrefix + '/' + gallery.slug;
-      var $card = $('<div class="card">').append(
-        $('<a>', {
-          'href': url,
-          'data-gallery': gallery.slug
-        }).append(
-          gallery.pictures.length ? $('<img>', {
-            'src': gallery.getThumbnailUrl(),
-            'class': 'card-img-top',
-          }) : null
-        )
-      ).append(
-        $('<div class="card-body text-center">').append(
-          $('<a>', {
-            'href': url,
-            'class': 'h4',
-            'data-gallery': gallery.slug
-          }).text(gallery.title)
-        )
-      ).data('gallery', gallery);
-      return $card;
-    }
-
-    Galleries.prototype.showGallery = function(gallery, updateHash) {
-      var $el = gallery.getElement();
-      this.$element.hide();
-      window.scrollTo(0, 0);
-      $el.fadeIn('slow', function () {
-        window.scrollTo(0, 0);
-      });
-      this.$title.text(gallery.title);
-      $('.breadcrumb-item.active', this.$breadcrumb).text(gallery.title);
-      this.$breadcrumb.css('visibility', 'visible');
-      this.$backButtons.css('visibility', 'visible');
-      if (updateHash !== false) {
-        window.history.pushState(null, null, this.hashPrefix + '/' + gallery.slug);
+class Gallery {
+  constructor(data) {
+    this.index = data.index;
+    this.slug = data.slug;
+    this.url = data.url;
+    this.title = data.title;
+    this.element = null;
+    this.id = 'gallery-' + this.slug;
+    this.pictures = data.pictures.map((name) => ({
+      src: this.url + name,
+      title: name.replace(/[_\-]/g, ' ').split('.')[0],
+      thumb: {
+        src: this.url + 'thumbs/' + name
       }
-    }
-    Galleries.prototype.listIndex = function (updateHash) {
-      var loadedGalleries = $.map(this.items, function(item) {
-        return item.$element ? item.$element.get(0) : null;
-      }).filter(Boolean);
-      $(loadedGalleries).hide();
-      window.scrollTo(0, 0);
-      this.$element.fadeIn('slow', function () {
-        window.scrollTo(0, 0);
-      });
-      this.$title.text(this.listIndexTitle);
-      this.$breadcrumb.css('visibility', 'hidden');
-      this.$backButtons.css('visibility', 'hidden');
-      if (updateHash !== false) {
-        window.history.pushState(null, null, this.hashPrefix);
-      }
-    }
+    }));
+  }
 
-    Galleries.prototype.handleHash = function() {
-      var hash = window.location.hash;
-      if (!hash || !hash.startsWith(this.hashPrefix)) {
-        this.listIndex(false);
+  getThumbnailUrl() {
+    return this.pictures.length ? this.pictures[0].thumb.src : '';
+  }
+
+  getElement() {
+    if (!this.element) {
+      this.element = el(this.renderHtml());
+      this.element.style.display = 'none';
+      this.index.element.after(this.element);
+      new VenoBox({selector: '#' + CSS.escape(this.id) + ' a[data-gall]'});
+    }
+    return this.element;
+  }
+
+  renderHtml() {
+    return `<div class="card-columns" id="${esc(this.id)}">${this.pictures.map((picture) => this.pictureHtml(picture)).join('')}</div>`;
+  }
+
+  pictureHtml(picture) {
+    return `
+      <figure>
+        <a class="card img-fluid" href="${esc(picture.src)}" title="${esc(picture.title)}" data-gall="${esc(this.slug)}">
+          <img src="${esc(picture.thumb.src)}" alt="${esc(picture.title)}" class="card-img-top">
+        </a>
+      </figure>`;
+  }
+}
+
+export class Galleries {
+  constructor(options) {
+    this.options = options || {};
+    this.items = [];
+    this.element = document.querySelector(this.options.element);
+    this.title = document.querySelector(this.options.title);
+    this.listIndexTitle = this.title.textContent;
+    this.breadcrumb = document.querySelector(this.options.breadcrumb);
+    this.backButtons = document.querySelectorAll(this.options.backButtons);
+    this.hashPrefix = this.options.hashPrefix || '#gallery';
+
+    this.backButtons.forEach((button) => button.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.listIndex();
+    }));
+
+    this.element.addEventListener('click', (e) => {
+      const link = e.target.closest('a[data-gallery]');
+      if (!link) {
         return;
       }
-      
-      if (hash.startsWith(this.hashPrefix + '/')) {
-        var slug = hash.substring(this.hashPrefix.length + 1);
-        var gallery = this.items.find(item => item.slug === slug);
-        
-        if (gallery) {
-          this.showGallery(gallery, false);
-          return;
-        }
+      const gallery = this.items.find((item) => item.slug === link.dataset.gallery);
+      if (gallery) {
+        this.showGallery(gallery);
       }
+      e.preventDefault();
+    });
+  }
+
+  async loadData() {
+    try {
+      const response = await fetch(this.options.index);
+      if (!response.ok) {
+        throw new Error(response.status);
+      }
+      const data = await response.json();
+      this.items = Object.keys(data).map((slug) => new Gallery({
+        index: this,
+        slug: slug,
+        url: this.options.url + slug + '/',
+        title: data[slug].title,
+        pictures: data[slug].pictures
+      }));
+      this.render();
+      this.handleHash();
+    } catch {
+      this.element.innerHTML = '<div class="alert alert-danger" role="alert">The gallery could not be loaded.</div>';
+    }
+  }
+
+  handleHash() {
+    const hash = window.location.hash;
+    if (!hash || !hash.startsWith(this.hashPrefix)) {
       this.listIndex(false);
+      return;
     }
 
-    window.Galleries = Galleries;
-})(jQuery);
+    if (hash.startsWith(this.hashPrefix + '/')) {
+      const slug = hash.substring(this.hashPrefix.length + 1);
+      const gallery = this.items.find((item) => item.slug === slug);
+      if (gallery) {
+        this.showGallery(gallery, false);
+        return;
+      }
+    }
+    this.listIndex(false);
+  }
+
+  render() {
+    this.element.innerHTML = this.items.map((gallery) => this.galleryCardHtml(gallery)).join('');
+  }
+
+  galleryCardHtml(gallery) {
+    const url = `${this.hashPrefix}/${gallery.slug}`;
+    const thumb = gallery.pictures.length
+      ? `<img src="${esc(gallery.getThumbnailUrl())}" class="card-img-top" alt="">`
+      : '';
+    return `
+      <div class="card">
+        <a href="${url}" data-gallery="${esc(gallery.slug)}">${thumb}</a>
+        <div class="card-body text-center">
+          <a href="${url}" class="h4" data-gallery="${esc(gallery.slug)}">${esc(gallery.title)}</a>
+        </div>
+      </div>`;
+  }
+
+  showGallery(gallery, updateHash) {
+    const galleryElement = gallery.getElement();
+    this.element.style.display = 'none';
+    galleryElement.style.display = '';
+    fadeIn(galleryElement);
+    window.scrollTo(0, 0);
+    this.title.textContent = gallery.title;
+    this.breadcrumb.querySelector('.breadcrumb-item.active').textContent = gallery.title;
+    this.breadcrumb.style.visibility = 'visible';
+    this.backButtons.forEach((button) => (button.style.visibility = 'visible'));
+    if (updateHash !== false) {
+      window.history.pushState(null, null, `${this.hashPrefix}/${gallery.slug}`);
+    }
+  }
+
+  listIndex(updateHash) {
+    this.items.forEach((item) => {
+      if (item.element) {
+        item.element.style.display = 'none';
+      }
+    });
+    this.element.style.display = '';
+    fadeIn(this.element);
+    window.scrollTo(0, 0);
+    this.title.textContent = this.listIndexTitle;
+    this.breadcrumb.style.visibility = 'hidden';
+    this.backButtons.forEach((button) => (button.style.visibility = 'hidden'));
+    if (updateHash !== false) {
+      window.history.pushState(null, null, this.hashPrefix);
+    }
+  }
+}
