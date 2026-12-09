@@ -22,7 +22,7 @@
     };
 
     Gallery.prototype.getThumbnailUrl = function () {
-      return this.pictures[0].thumb.src;
+      return this.pictures.length ? this.pictures[0].thumb.src : '';
     }
 
     Gallery.prototype.getElement = function () {
@@ -36,7 +36,7 @@
     Gallery.prototype.render = function () {
       return $('<div>', {
         'class': 'card-columns',
-        'id': this.url,
+        'id': 'gallery-' + this.slug,
       }).append(
         $.map(this.pictures, this.renderPicture.bind(this))
       );
@@ -99,6 +99,8 @@
         }.bind(this));
         this.render();
         this.handleHash();
+      }).fail(function () {
+        this.$element.html($('<div class="alert alert-danger" role="alert">').text('The gallery could not be loaded.'));
       });
     };
 
@@ -108,21 +110,21 @@
 
     Galleries.prototype.render = function () {
       this.$element.html('');
-      var elements = $.map(this.items, this.renderGaleryCard.bind(this));
+      var elements = $.map(this.items, this.renderGalleryCard.bind(this));
       this.$element.append(elements);
     }
 
-    Galleries.prototype.renderGaleryCard = function(gallery) {
-      var url = '#' + this.hashPrefix + '/' + gallery.slug;
+    Galleries.prototype.renderGalleryCard = function(gallery) {
+      var url = this.hashPrefix + '/' + gallery.slug;
       var $card = $('<div class="card">').append(
         $('<a>', {
           'href': url,
           'data-gallery': gallery.slug
         }).append(
-          $('<img>', {
+          gallery.pictures.length ? $('<img>', {
             'src': gallery.getThumbnailUrl(),
             'class': 'card-img-top',
-          })
+          }) : null
         )
       ).append(
         $('<div class="card-body text-center">').append(
