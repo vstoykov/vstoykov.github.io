@@ -286,6 +286,7 @@
         $('.breadcrumb-item.active', this.$breadcrumb).text(entry.title);
         this.$breadcrumb.css('visibility', 'visible');
         this.$backButtons.css('visibility', 'visible');
+        window.scrollTo(0, 0);
     };
 
     Blog.prototype.hideArticle = function () {
@@ -358,6 +359,7 @@
         this.$title.text(this.listIndexTitle);
         this.$breadcrumb.css('visibility', 'hidden');
         this.$backButtons.css('visibility', 'hidden');
+        window.scrollTo(0, 0);
         if (updateHash !== false) {
             window.history.pushState(null, null, this.hashPrefix);
         }
