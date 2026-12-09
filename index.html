@@ -25,6 +25,16 @@
     .card.img-fluid {min-height: 100px;}
     .blog-entry-content img {max-width: 100%; height: auto;}
     .blog-entry-content pre {overflow-x: auto;}
+    .skeleton {position: relative; overflow: hidden; background-color: #e9ecef; border-radius: .25rem;}
+    .skeleton::after {content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: translateX(-100%);
+      background-image: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.6), rgba(255,255,255,0));
+      animation: skeleton-shimmer 1.2s ease-in-out infinite;}
+    @keyframes skeleton-shimmer {100% {transform: translateX(100%);}}
+    .skeleton-title {height: 1.75rem; width: 55%; margin-bottom: 1rem;}
+    .skeleton-text {height: .875rem; margin-bottom: .5rem;}
+    .skeleton-text:nth-child(even) {width: 75%;}
+    .skeleton-footer {height: .875rem; width: 45%;}
+    .skeleton-badge {height: 1.375rem; width: 2.25rem; border-radius: 1rem;}
   </style>
 </head>
 <body class="bg-light pb-5">

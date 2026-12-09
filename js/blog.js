@@ -60,7 +60,49 @@
         }.bind(this));
     };
 
+    Blog.prototype.renderSkeletonCard = function (textLines) {
+        var lines = [];
+        var i;
+        for (i = 0; i < textLines; i++) {
+            lines.push($('<div class="skeleton skeleton-text">'));
+        }
+        return $('<article class="card mb-4" aria-hidden="true">').append(
+            $('<div class="card-body">').append(
+                $('<div class="skeleton skeleton-title">'),
+                lines
+            ),
+            $('<div class="card-footer text-muted">').append($('<div class="skeleton skeleton-footer mb-0">'))
+        );
+    };
+
+    Blog.prototype.renderEntriesSkeleton = function () {
+        var cards = [];
+        var i;
+        for (i = 0; i < 3; i++) {
+            cards.push(this.renderSkeletonCard(3));
+        }
+        this.$element.html('').append(cards);
+    };
+
+    Blog.prototype.renderArticleSkeleton = function () {
+        return this.renderSkeletonCard(6);
+    };
+
+    Blog.prototype.renderCategoriesSkeleton = function () {
+        var items = [];
+        var i;
+        for (i = 0; i < 6; i++) {
+            items.push($('<li class="list-group-item d-flex justify-content-between align-items-center" aria-hidden="true">').append(
+                $('<div class="skeleton skeleton-text mb-0">'),
+                $('<div class="skeleton skeleton-badge mb-0">')
+            ));
+        }
+        this.$categoryNav.html($('<ul class="list-group list-group-flush">').append(items));
+    };
+
     Blog.prototype.loadData = function () {
+        this.renderEntriesSkeleton();
+        this.renderCategoriesSkeleton();
         $.ajax({
             url: this.apiUrl + 'index.json',
             context: this,
@@ -235,6 +277,9 @@
     };
 
     Blog.prototype.showEntry = function (entry, updateHash) {
+        var $el = this.getArticleElement();
+        $el.html('').append(this.renderArticleSkeleton());
+        $el.show();
         this.requestToken += 1;
         var token = this.requestToken;
         var self = this;
