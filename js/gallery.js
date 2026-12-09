@@ -139,8 +139,10 @@
     Galleries.prototype.showGallery = function(gallery, updateHash) {
       var $el = gallery.getElement();
       this.$element.hide();
-      $el.fadeIn('slow');
       window.scrollTo(0, 0);
+      $el.fadeIn('slow', function () {
+        window.scrollTo(0, 0);
+      });
       this.$title.text(gallery.title);
       $('.breadcrumb-item.active', this.$breadcrumb).text(gallery.title);
       this.$breadcrumb.css('visibility', 'visible');
@@ -154,8 +156,10 @@
         return item.$element ? item.$element.get(0) : null;
       }).filter(Boolean);
       $(loadedGalleries).hide();
-      this.$element.fadeIn('slow');
       window.scrollTo(0, 0);
+      this.$element.fadeIn('slow', function () {
+        window.scrollTo(0, 0);
+      });
       this.$title.text(this.listIndexTitle);
       this.$breadcrumb.css('visibility', 'hidden');
       this.$backButtons.css('visibility', 'hidden');

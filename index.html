@@ -417,9 +417,7 @@
       tabsMap.set(href, new bootstrap.Tab(tabLink));
 
       tabLink.addEventListener('shown.bs.tab', function() {
-        if (window.innerWidth < 992) {
-          window.scrollTo(0, 0);
-        }
+        window.scrollTo(0, 0);
       });
 
       tabLink.addEventListener('click', function(event) {

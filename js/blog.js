@@ -281,7 +281,9 @@
         var $el = this.getArticleElement();
         this.$element.hide();
         this.$pagination.hide();
-        $el.html('').append(this.renderArticle(entry)).fadeIn('slow');
+        $el.html('').append(this.renderArticle(entry)).fadeIn('slow', function () {
+            window.scrollTo(0, 0);
+        });
         this.$title.text(entry.title);
         $('.breadcrumb-item.active', this.$breadcrumb).text(entry.title);
         this.$breadcrumb.css('visibility', 'visible');
