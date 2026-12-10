@@ -35,6 +35,8 @@
     .skeleton-text:nth-child(even) {width: 75%;}
     .skeleton-footer {height: .875rem; width: 45%;}
     .skeleton-badge {height: 1.375rem; width: 2.25rem; border-radius: 1rem;}
+    .fade-in {animation: fade-in .6s ease;}
+    @keyframes fade-in {from {opacity: 0;} to {opacity: 1;}}
   </style>
 </head>
 <body class="bg-light pb-5">
@@ -370,99 +372,12 @@
     </div>
   </footer>
 
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"
-          integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
-          crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
           integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
           crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/venobox@2.1.8/dist/venobox.min.js"
           integrity="sha384-Lne/cyB5E/fomfpQYzwjLyFj1QDpX9LcsszeGdWhRIBO2M26veiIKnHNRU0CC9Mw"
           crossorigin="anonymous"></script>
-  <script type="text/javascript" src="js/gallery.js"></script>
-  <script type="text/javascript" src="js/blog.js"></script>
-  <script type="text/javascript">
-  $(function() {
-    var galleries = new Galleries({
-        index: 'js/gallery.json',
-        url: 'img/gallery/',
-        element: '#galleries_list',
-        title: '#gallery_title',
-        backButtons: '.backToGalleries',
-        breadcrumb: 'nav[aria-label=breadcrumb]',
-        folderImageSrc: 'img/gallery-folder.png',
-        hashPrefix: '#gallery'
-    });
-    galleries.loadData();
-
-    var blog = new Blog({
-        apiUrl: 'https://associated-wendye-vstoykov-1ab75c6b.koyeb.app/blog/',
-        element: '#blog_entries',
-        pagination: '#blog_pagination',
-        categoryNav: '#blog_categories',
-        categoryCard: '#blog_categories_card',
-        title: '#blog_title',
-        backButtons: '.backToBlog',
-        breadcrumb: 'nav[aria-label="blog breadcrumb"]',
-        hashPrefix: '#blog'
-    });
-    blog.loadData();
-
-    // Cache for Tab instances - scoped and renamed
-    const tabsMap = new Map();
-
-    // Single iteration: build cache AND attach click handlers
-    document.querySelectorAll('[data-bs-toggle="pill"][href^="#"]').forEach(tabLink => {
-      const href = tabLink.getAttribute('href');
-      tabsMap.set(href, new bootstrap.Tab(tabLink));
-
-      tabLink.addEventListener('shown.bs.tab', function() {
-        window.scrollTo(0, 0);
-      });
-
-      tabLink.addEventListener('click', function(event) {
-        event.preventDefault();
-        const navbarCollapse = document.getElementById('navbarResponsive');
-        if (navbarCollapse.classList.contains('show')) {
-          bootstrap.Collapse.getOrCreateInstance(navbarCollapse).hide();
-        }
-        window.history.pushState(null, null, href === '#home' ? window.location.pathname : href);
-        navigateToTab(href);
-        if (href === '#blog') {
-          blog.listIndex(false);
-        }
-        if (href === '#gallery') {
-          galleries.listIndex(false);
-        }
-      });
-    });
-
-    function navigateToTab(hash) {
-      const baseHash = hash.split(/[/?]/)[0];
-      const tab = tabsMap.get(baseHash) || tabsMap.get(hash);
-
-      if (tab) {
-        tab.show();
-        window.scrollTo(0, 0);
-      }
-
-      if (hash === '#home') {
-        window.history.replaceState(null, null, window.location.pathname);
-      }
-    }
-
-    // On page load
-    const hash = window.location.hash;
-    if (hash) {
-      navigateToTab(hash);
-    }
-
-    // Browser navigation
-    window.addEventListener('popstate', function() {
-      const hash = window.location.hash || '#home';
-      navigateToTab(hash);
-    });
-  });
-  </script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

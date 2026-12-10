@@ -1,379 +1,347 @@
-/*globals jQuery, window */
-/*jslint plusplus: true, nomen: true, regexp: true, vars: true */
+import { esc, el, fadeIn } from './utils.js';
 
-(function ($) {
-    "use strict";
+export class Blog {
+  constructor(options) {
+    this.options = options || {};
+    this.apiUrl = this.options.apiUrl;
+    this.entries = [];
+    this.categories = [];
+    this.currentCategory = null;
+    this.page = 1;
+    this.pageSize = this.options.pageSize || 10;
+    this.requestToken = 0;
+    this.element = document.querySelector(this.options.element);
+    this.pagination = document.querySelector(this.options.pagination);
+    this.categoryNav = document.querySelector(this.options.categoryNav);
+    this.title = document.querySelector(this.options.title);
+    this.listIndexTitle = this.title.textContent;
+    this.breadcrumb = document.querySelector(this.options.breadcrumb);
+    this.backButtons = document.querySelectorAll(this.options.backButtons);
+    this.hashPrefix = this.options.hashPrefix || '#blog';
+    this.article = null;
+    this.categoryCard = this.options.categoryCard ? document.querySelector(this.options.categoryCard) : null;
+    if (this.categoryCard) {
+      this.categoryCard.classList.add('d-none');
+    }
+    document.addEventListener('show.bs.tab', (e) => {
+      if (this.categoryCard) {
+        this.categoryCard.classList.toggle('d-none', e.target.getAttribute('href') !== this.hashPrefix);
+      }
+    });
 
-    function Blog (options) {
-        this.options = options || {};
-        this.apiUrl = this.options.apiUrl;
-        this.entries = [];
-        this.categories = [];
-        this.currentCategory = null;
-        this.page = 1;
-        this.pageSize = this.options.pageSize || 10;
-        this.requestToken = 0;
-        this.$element = $(this.options.element);
-        this.$pagination = $(this.options.pagination);
-        this.$categoryNav = $(this.options.categoryNav);
-        this.$title = $(this.options.title);
-        this.listIndexTitle = this.$title.text();
-        this.$breadcrumb = $(this.options.breadcrumb);
-        this.$backButtons = $(this.options.backButtons);
-        this.hashPrefix = this.options.hashPrefix || '#blog';
-        this.$article = null;
-        this.$categoryCard = this.options.categoryCard ? $(this.options.categoryCard) : null;
-        if (this.$categoryCard) {
-            this.$categoryCard.addClass('d-none');
+    this.backButtons.forEach((button) => button.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.listIndex();
+    }));
+
+    this.element.addEventListener('click', (e) => {
+      const link = e.target.closest('a[data-entry]');
+      if (!link) {
+        return;
+      }
+      const entry = this.entries.find((item) => item.slug === link.dataset.entry);
+      if (entry) {
+        this.showEntry(entry);
+      }
+      e.preventDefault();
+    });
+
+    this.categoryNav.addEventListener('click', (e) => {
+      const link = e.target.closest('a[data-category]');
+      if (!link) {
+        return;
+      }
+      const category = this.categories.find((item) => item.slug === link.dataset.category);
+      if (category) {
+        this.showCategory(category);
+      }
+      e.preventDefault();
+    });
+
+    this.pagination.addEventListener('click', (e) => {
+      const link = e.target.closest('a[data-page]');
+      if (!link) {
+        return;
+      }
+      this.showPage(parseInt(link.dataset.page, 10));
+      e.preventDefault();
+    });
+  }
+
+  async loadData() {
+    this.renderEntriesSkeleton();
+    this.renderCategoriesSkeleton();
+    try {
+      const response = await fetch(this.apiUrl + 'index.json');
+      if (!response.ok) {
+        throw new Error(response.status);
+      }
+      const data = (await response.json()).data || {};
+      this.entries = data.entries || [];
+      this.categories = data.categories || [];
+      this.renderCategories();
+      this.renderEntries();
+      this.handleHash();
+    } catch {
+      this.element.innerHTML = '<div class="alert alert-danger" role="alert">The blog could not be loaded.</div>';
+    }
+  }
+
+  handleHash() {
+    let hash = window.location.hash;
+    if (!hash || !hash.startsWith(this.hashPrefix)) {
+      this.listIndex(false);
+      return;
+    }
+    let page = 1;
+    const queryIndex = hash.indexOf('?');
+    if (queryIndex !== -1) {
+      const params = new URLSearchParams(hash.substring(queryIndex + 1));
+      page = Math.max(1, parseInt(params.get('page'), 10) || 1);
+      hash = hash.substring(0, queryIndex);
+    }
+    const parts = hash.substring(this.hashPrefix.length + 1).split('/').filter(Boolean);
+    if (parts.length >= 2) {
+      const entry = this.entries.find((item) => item.slug === parts[1] && item.category && item.category.slug === parts[0]);
+      if (entry) {
+        this.showEntry(entry, false);
+        return;
+      }
+    }
+    if (parts.length >= 1) {
+      const category = this.categories.find((item) => item.slug === parts[0]);
+      if (category) {
+        this.showCategory(category, false, page);
+        return;
+      }
+    }
+    this.listIndex(false, page);
+  }
+
+  pageUrl(page) {
+    let url = this.hashPrefix;
+    if (this.currentCategory) {
+      url += '/' + this.currentCategory.slug;
+    }
+    if (page > 1) {
+      url += '?page=' + page;
+    }
+    return url;
+  }
+
+  filteredEntries() {
+    if (!this.currentCategory) {
+      return this.entries;
+    }
+    return this.entries.filter((entry) => entry.category && entry.category.slug === this.currentCategory.slug);
+  }
+
+  renderCategories() {
+    const items = this.categories.map((category) => `
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        <a href="${this.hashPrefix}/${esc(category.slug)}" data-category="${esc(category.slug)}">${esc(category.title)}</a>
+        <span class="badge text-bg-secondary rounded-pill">${esc(category.entries_count)}</span>
+      </li>`).join('');
+    this.categoryNav.innerHTML = `<ul class="list-group list-group-flush">${items}</ul>`;
+  }
+
+  renderEntries() {
+    const entries = this.filteredEntries();
+    const pages = Math.max(1, Math.ceil(entries.length / this.pageSize));
+    this.page = Math.min(Math.max(1, this.page), pages);
+    const start = (this.page - 1) * this.pageSize;
+    this.element.innerHTML = entries.slice(start, start + this.pageSize).map((entry) => this.entryCardHtml(entry)).join('');
+    this.renderPagination(pages);
+  }
+
+  entryCardHtml(entry) {
+    if (!entry.category) {
+      return '';
+    }
+    const url = `${this.hashPrefix}/${entry.category.slug}/${entry.slug}`;
+    return `
+      <article class="card mb-4">
+        <div class="card-body">
+          <h2 class="card-title h4"><a href="${url}" data-entry="${esc(entry.slug)}">${esc(entry.title)}</a></h2>
+          ${entry.seo_description ? `<p class="card-text">${esc(entry.seo_description)}</p>` : ''}
+        </div>
+        <div class="card-footer text-muted">Posted on ${this.formatDate(entry.created)} in
+          <a href="${this.hashPrefix}/${entry.category.slug}" data-category="${esc(entry.category.slug)}">${esc(entry.category.title)}</a>
+        </div>
+      </article>`;
+  }
+
+  renderPagination(pages) {
+    if (pages <= 1) {
+      this.pagination.innerHTML = '';
+      return;
+    }
+    const items = [this.pageItem('\u2039', this.page - 1, this.page === 1)];
+    for (let i = 1; i <= pages; i++) {
+      items.push(`<li class="page-item${i === this.page ? ' active' : ''}">` +
+        `<a class="page-link" href="${this.pageUrl(i)}" data-page="${i}">${i}</a></li>`);
+    }
+    items.push(this.pageItem('\u203a', this.page + 1, this.page === pages));
+    this.pagination.innerHTML = `<ul class="pagination justify-content-center">${items.join('')}</ul>`;
+  }
+
+  pageItem(label, page, disabled) {
+    return disabled
+      ? `<li class="page-item disabled"><span class="page-link">${label}</span></li>`
+      : `<li class="page-item"><a class="page-link" href="${this.pageUrl(page)}" data-page="${page}">${label}</a></li>`;
+  }
+
+  showPage(page) {
+    const pages = Math.max(1, Math.ceil(this.filteredEntries().length / this.pageSize));
+    this.page = Math.min(Math.max(1, page), pages);
+    this.renderEntries();
+    window.history.pushState(null, null, this.pageUrl(this.page));
+    window.scrollTo(0, 0);
+  }
+
+  getArticleElement() {
+    if (!this.article) {
+      this.article = el('<div class="blog-article">');
+      this.article.style.display = 'none';
+      this.element.after(this.article);
+    }
+    return this.article;
+  }
+
+  skeletonCard(textLines) {
+    const lines = Array.from({length: textLines}, () => '<div class="skeleton skeleton-text"></div>').join('');
+    return el(`
+      <article class="card mb-4" aria-hidden="true">
+        <div class="card-body"><div class="skeleton skeleton-title"></div>${lines}</div>
+        <div class="card-footer text-muted"><div class="skeleton skeleton-footer mb-0"></div></div>
+      </article>`);
+  }
+
+  renderEntriesSkeleton() {
+    this.element.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      this.element.append(this.skeletonCard(3));
+    }
+  }
+
+  renderCategoriesSkeleton() {
+    const items = Array.from({length: 6}, () => `
+      <li class="list-group-item d-flex justify-content-between align-items-center" aria-hidden="true">
+        <div class="skeleton skeleton-text mb-0"></div>
+        <div class="skeleton skeleton-badge mb-0"></div>
+      </li>`).join('');
+    this.categoryNav.innerHTML = `<ul class="list-group list-group-flush">${items}</ul>`;
+  }
+
+  articleHtml(entry) {
+    return `
+      <article class="card mb-4">
+        <div class="card-body">
+          <h2 class="card-title">${esc(entry.title)}</h2>
+          <div class="blog-entry-content">${entry.content}</div>
+        </div>
+        <div class="card-footer text-muted">Posted on ${this.formatDate(entry.created)} in ${entry.category ? esc(entry.category.title) : ''}</div>
+      </article>`;
+  }
+
+  showArticle(entry) {
+    const articleElement = this.getArticleElement();
+    this.element.style.display = 'none';
+    this.pagination.style.display = 'none';
+    articleElement.innerHTML = this.articleHtml(entry);
+    articleElement.style.display = '';
+    fadeIn(articleElement);
+    this.title.textContent = entry.title;
+    this.breadcrumb.querySelector('.breadcrumb-item.active').textContent = entry.title;
+    this.breadcrumb.style.visibility = 'visible';
+    this.backButtons.forEach((button) => (button.style.visibility = 'visible'));
+    window.scrollTo(0, 0);
+  }
+
+  hideArticle() {
+    if (this.article) {
+      this.article.style.display = 'none';
+    }
+    this.element.style.display = '';
+    if (this.pagination.children.length) {
+      this.pagination.style.display = '';
+    }
+  }
+
+  showEntry(entry, updateHash) {
+    const articleElement = this.getArticleElement();
+    articleElement.innerHTML = '';
+    articleElement.append(this.skeletonCard(6));
+    articleElement.style.display = '';
+    this.requestToken += 1;
+    const token = this.requestToken;
+    fetch(`${this.apiUrl}${entry.category.slug}/${entry.slug}.json`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(response.status);
         }
-        $(document).on('show.bs.tab', 'a[data-bs-toggle="pill"]', function (e) {
-            if (this.$categoryCard) {
-                this.$categoryCard.toggleClass('d-none', $(e.target).attr('href') !== this.hashPrefix);
-            }
-        }.bind(this));
-        this.setupHashListener();
-
-        this.$backButtons.on('click', function (e) {
-            this.listIndex();
-            e.preventDefault();
-        }.bind(this));
-
-        this.$element.on('click', 'a[data-entry]', function (e) {
-            var entry = this.entries.find(item => item.slug === $(e.currentTarget).data('entry'));
-            if (entry) {
-                this.showEntry(entry);
-            }
-            e.preventDefault();
-        }.bind(this));
-
-        this.$categoryNav.on('click', 'a[data-category]', function (e) {
-            var category = this.categories.find(item => item.slug === $(e.currentTarget).data('category'));
-            if (category) {
-                this.showCategory(category);
-            }
-            e.preventDefault();
-        }.bind(this));
-
-        this.$pagination.on('click', 'a[data-page]', function (e) {
-            this.showPage($(e.currentTarget).data('page'));
-            e.preventDefault();
-        }.bind(this));
-    };
-
-    Blog.prototype.renderSkeletonCard = function (textLines) {
-        var lines = [];
-        var i;
-        for (i = 0; i < textLines; i++) {
-            lines.push($('<div class="skeleton skeleton-text">'));
+        return response.json();
+      })
+      .then((response) => {
+        if (token === this.requestToken) {
+          this.showArticle(response.data.entry);
         }
-        return $('<article class="card mb-4" aria-hidden="true">').append(
-            $('<div class="card-body">').append(
-                $('<div class="skeleton skeleton-title">'),
-                lines
-            ),
-            $('<div class="card-footer text-muted">').append($('<div class="skeleton skeleton-footer mb-0">'))
-        );
-    };
-
-    Blog.prototype.renderEntriesSkeleton = function () {
-        var cards = [];
-        var i;
-        for (i = 0; i < 3; i++) {
-            cards.push(this.renderSkeletonCard(3));
+      })
+      .catch(() => {
+        if (token !== this.requestToken) {
+          return;
         }
-        this.$element.html('').append(cards);
-    };
-
-    Blog.prototype.renderArticleSkeleton = function () {
-        return this.renderSkeletonCard(6);
-    };
-
-    Blog.prototype.renderCategoriesSkeleton = function () {
-        var items = [];
-        var i;
-        for (i = 0; i < 6; i++) {
-            items.push($('<li class="list-group-item d-flex justify-content-between align-items-center" aria-hidden="true">').append(
-                $('<div class="skeleton skeleton-text mb-0">'),
-                $('<div class="skeleton skeleton-badge mb-0">')
-            ));
-        }
-        this.$categoryNav.html($('<ul class="list-group list-group-flush">').append(items));
-    };
-
-    Blog.prototype.loadData = function () {
-        this.renderEntriesSkeleton();
-        this.renderCategoriesSkeleton();
-        $.ajax({
-            url: this.apiUrl + 'index.json',
-            context: this,
-            dataType: 'json',
-        }).done(function (response) {
-            this.entries = (response.data && response.data.entries) || [];
-            this.categories = (response.data && response.data.categories) || [];
-            this.renderCategories();
-            this.renderEntries();
-            this.handleHash();
-        }).fail(function () {
-            this.$element.html($('<div class="alert alert-danger" role="alert">').text('The blog could not be loaded.'));
+        this.showArticle({
+          title: entry.title,
+          category: entry.category,
+          created: entry.created,
+          content: '<p>The article could not be loaded.</p>',
         });
-    };
+      });
+    this.element.style.display = 'none';
+    this.pagination.style.display = 'none';
+    this.title.textContent = entry.title;
+    this.breadcrumb.querySelector('.breadcrumb-item.active').textContent = entry.title;
+    this.breadcrumb.style.visibility = 'visible';
+    this.backButtons.forEach((button) => (button.style.visibility = 'visible'));
+    if (updateHash !== false) {
+      window.history.pushState(null, null, `${this.hashPrefix}/${entry.category.slug}/${entry.slug}`);
+    }
+  }
 
-    Blog.prototype.setupHashListener = function () {
-        window.addEventListener('popstate', this.handleHash.bind(this));
-    };
+  showCategory(category, updateHash, page) {
+    this.currentCategory = category;
+    this.page = page || 1;
+    this.hideArticle();
+    this.renderEntries();
+    window.scrollTo(0, 0);
+    this.title.textContent = category.title;
+    this.breadcrumb.querySelector('.breadcrumb-item.active').textContent = category.title;
+    this.breadcrumb.style.visibility = 'visible';
+    this.backButtons.forEach((button) => (button.style.visibility = 'visible'));
+    if (updateHash !== false) {
+      window.history.pushState(null, null, `${this.hashPrefix}/${category.slug}`);
+    }
+  }
 
-    Blog.prototype.handleHash = function () {
-        var hash = window.location.hash;
-        if (!hash || !hash.startsWith(this.hashPrefix)) {
-            this.listIndex(false);
-            return;
-        }
-        var page = 1;
-        var queryIndex = hash.indexOf('?');
-        if (queryIndex !== -1) {
-            var params = new URLSearchParams(hash.substring(queryIndex + 1));
-            page = Math.max(1, parseInt(params.get('page'), 10) || 1);
-            hash = hash.substring(0, queryIndex);
-        }
-        var parts = hash.substring(this.hashPrefix.length + 1).split('/').filter(Boolean);
-        if (parts.length >= 2) {
-            var entry = this.entries.find(item => item.slug === parts[1] && item.category && item.category.slug === parts[0]);
-            if (entry) {
-                this.showEntry(entry, false);
-                return;
-            }
-        }
-        if (parts.length >= 1) {
-            var category = this.categories.find(item => item.slug === parts[0]);
-            if (category) {
-                this.showCategory(category, false, page);
-                return;
-            }
-        }
-        this.listIndex(false, page);
-    };
+  listIndex(updateHash, page) {
+    this.currentCategory = null;
+    this.page = page || 1;
+    this.hideArticle();
+    this.renderEntries();
+    this.title.textContent = this.listIndexTitle;
+    this.breadcrumb.style.visibility = 'hidden';
+    this.backButtons.forEach((button) => (button.style.visibility = 'hidden'));
+    window.scrollTo(0, 0);
+    if (updateHash !== false) {
+      window.history.pushState(null, null, this.hashPrefix);
+    }
+  }
 
-    Blog.prototype.pageUrl = function (page) {
-        var url = this.hashPrefix;
-        if (this.currentCategory) {
-            url += '/' + this.currentCategory.slug;
-        }
-        if (page > 1) {
-            url += '?page=' + page;
-        }
-        return url;
-    };
-
-    Blog.prototype.filteredEntries = function () {
-        if (!this.currentCategory) {
-            return this.entries;
-        }
-        return this.entries.filter(entry => entry.category && entry.category.slug === this.currentCategory.slug);
-    };
-
-    Blog.prototype.renderCategories = function () {
-        var items = $.map(this.categories, function (category) {
-            return $('<li class="list-group-item d-flex justify-content-between align-items-center">').append(
-                $('<a>', {
-                    'href': this.hashPrefix + '/' + category.slug,
-                    'data-category': category.slug,
-                }).text(category.title),
-                $('<span class="badge text-bg-secondary rounded-pill">').text(category.entries_count)
-            );
-        }.bind(this));
-        this.$categoryNav.html($('<ul class="list-group list-group-flush">').append(items));
-    };
-
-    Blog.prototype.renderEntries = function () {
-        var entries = this.filteredEntries();
-        var pages = Math.max(1, Math.ceil(entries.length / this.pageSize));
-        if (this.page > pages) {
-            this.page = pages;
-        }
-        if (this.page < 1) {
-            this.page = 1;
-        }
-        var start = (this.page - 1) * this.pageSize;
-        this.$element.html('').append($.map(entries.slice(start, start + this.pageSize), this.renderEntryCard.bind(this)));
-        this.renderPagination(pages);
-    };
-
-    Blog.prototype.renderEntryCard = function (entry) {
-        if (!entry.category) {
-            return null;
-        }
-        var url = this.hashPrefix + '/' + entry.category.slug + '/' + entry.slug;
-        var $card = $('<article class="card mb-4">').append(
-            $('<div class="card-body">').append(
-                $('<h2 class="card-title h4">').append(
-                    $('<a>', {
-                        'href': url,
-                        'data-entry': entry.slug,
-                    }).text(entry.title)
-                ),
-                entry.seo_description ? $('<p class="card-text">').text(entry.seo_description) : null
-            ),
-            $('<div class="card-footer text-muted">').append(
-                'Posted on ' + this.formatDate(entry.created) + ' in ',
-                $('<a>', {
-                    'href': this.hashPrefix + '/' + entry.category.slug,
-                    'data-category': entry.category.slug,
-                }).text(entry.category.title)
-            )
-        );
-        return $card;
-    };
-
-    Blog.prototype.renderPagination = function (pages) {
-        if (pages <= 1) {
-            this.$pagination.html('');
-            return;
-        }
-        var items = [this.pageItem('\u2039', this.page - 1, this.page === 1)];
-        var i;
-        for (i = 1; i <= pages; i++) {
-            items.push($('<li class="page-item' + (i === this.page ? ' active' : '') + '">').append(
-                $('<a class="page-link">').attr('href', this.pageUrl(i)).attr('data-page', i).text(i)
-            ));
-        }
-        items.push(this.pageItem('\u203a', this.page + 1, this.page === pages));
-        this.$pagination.html($('<ul class="pagination justify-content-center">').append(items));
-    };
-
-    Blog.prototype.pageItem = function (label, page, disabled) {
-        var $item = $('<li class="page-item' + (disabled ? ' disabled' : '') + '">');
-        if (disabled) {
-            $item.append($('<span class="page-link">').text(label));
-        } else {
-            $item.append($('<a class="page-link">').attr('href', this.pageUrl(page)).attr('data-page', page).text(label));
-        }
-        return $item;
-    };
-
-    Blog.prototype.showPage = function (page) {
-        var pages = Math.max(1, Math.ceil(this.filteredEntries().length / this.pageSize));
-        this.page = Math.min(Math.max(1, page), pages);
-        this.renderEntries();
-        window.history.pushState(null, null, this.pageUrl(this.page));
-        window.scrollTo(0, 0);
-    };
-
-    Blog.prototype.getArticleElement = function () {
-        if (!this.$article) {
-            this.$article = $('<div class="blog-article">').hide().insertAfter(this.$element);
-        }
-        return this.$article;
-    };
-
-    Blog.prototype.renderArticle = function (entry) {
-        return $('<article class="card mb-4">').append(
-            $('<div class="card-body">').append(
-                $('<h2 class="card-title">').text(entry.title),
-                $('<div class="blog-entry-content">').html(entry.content)
-            ),
-            $('<div class="card-footer text-muted">').text(
-                'Posted on ' + this.formatDate(entry.created) + ' in ' + (entry.category ? entry.category.title : '')
-            )
-        );
-    };
-
-    Blog.prototype.showArticle = function (entry) {
-        var $el = this.getArticleElement();
-        this.$element.hide();
-        this.$pagination.hide();
-        $el.html('').append(this.renderArticle(entry)).fadeIn('slow', function () {
-            window.scrollTo(0, 0);
-        });
-        this.$title.text(entry.title);
-        $('.breadcrumb-item.active', this.$breadcrumb).text(entry.title);
-        this.$breadcrumb.css('visibility', 'visible');
-        this.$backButtons.css('visibility', 'visible');
-        window.scrollTo(0, 0);
-    };
-
-    Blog.prototype.hideArticle = function () {
-        if (this.$article) {
-            this.$article.hide();
-        }
-        this.$element.show();
-        if (this.$pagination.children().length) {
-            this.$pagination.show();
-        }
-    };
-
-    Blog.prototype.showEntry = function (entry, updateHash) {
-        var $el = this.getArticleElement();
-        $el.html('').append(this.renderArticleSkeleton());
-        $el.show();
-        this.requestToken += 1;
-        var token = this.requestToken;
-        var self = this;
-        $.ajax({
-            url: this.apiUrl + entry.category.slug + '/' + entry.slug + '.json',
-            dataType: 'json',
-        }).done(function (response) {
-            if (token !== self.requestToken) {
-                return;
-            }
-            self.showArticle(response.data.entry);
-        }).fail(function () {
-            if (token !== self.requestToken) {
-                return;
-            }
-            self.showArticle({
-                title: entry.title,
-                category: entry.category,
-                created: entry.created,
-                content: '<p>The article could not be loaded.</p>',
-            });
-        });
-        this.$element.hide();
-        this.$pagination.hide();
-        this.$title.text(entry.title);
-        $('.breadcrumb-item.active', this.$breadcrumb).text(entry.title);
-        this.$breadcrumb.css('visibility', 'visible');
-        this.$backButtons.css('visibility', 'visible');
-        if (updateHash !== false) {
-            window.history.pushState(null, null, this.hashPrefix + '/' + entry.category.slug + '/' + entry.slug);
-        }
-    };
-
-    Blog.prototype.showCategory = function (category, updateHash, page) {
-        this.currentCategory = category;
-        this.page = page || 1;
-        this.hideArticle();
-        this.renderEntries();
-        window.scrollTo(0, 0);
-        this.$title.text(category.title);
-        $('.breadcrumb-item.active', this.$breadcrumb).text(category.title);
-        this.$breadcrumb.css('visibility', 'visible');
-        this.$backButtons.css('visibility', 'visible');
-        if (updateHash !== false) {
-            window.history.pushState(null, null, this.hashPrefix + '/' + category.slug);
-        }
-    };
-
-    Blog.prototype.listIndex = function (updateHash, page) {
-        this.currentCategory = null;
-        this.page = page || 1;
-        this.hideArticle();
-        this.renderEntries();
-        this.$title.text(this.listIndexTitle);
-        this.$breadcrumb.css('visibility', 'hidden');
-        this.$backButtons.css('visibility', 'hidden');
-        window.scrollTo(0, 0);
-        if (updateHash !== false) {
-            window.history.pushState(null, null, this.hashPrefix);
-        }
-    };
-
-    Blog.prototype.formatDate = function (date) {
-        var parsed = new Date(date);
-        if (isNaN(parsed.getTime())) {
-            return '';
-        }
-        return parsed.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
-    };
-
-    window.Blog = Blog;
-})(jQuery);
+  formatDate(date) {
+    const parsed = new Date(date);
+    return Number.isNaN(parsed.getTime())
+      ? ''
+      : parsed.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
+  }
+}
