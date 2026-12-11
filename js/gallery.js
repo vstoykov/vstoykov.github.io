@@ -122,12 +122,14 @@ export class Galleries {
   galleryCardHtml(gallery) {
     const url = `${this.hashPrefix}/${gallery.slug}`;
     return `
-      <div class="card">
-        <a href="${url}" data-gallery="${esc(gallery.slug)}"><img src="${esc(gallery.getThumbnailUrl())}" class="card-img-top" alt=""></a>
-        <div class="card-body text-center">
-          <a href="${url}" class="h4" data-gallery="${esc(gallery.slug)}">${esc(gallery.title)}</a>
-        </div>
-      </div>`;
+      <figure class="text-center">
+        <a href="${url}" data-gallery="${esc(gallery.slug)}">
+          <img src="${esc(gallery.getThumbnailUrl())}" class="img-fluid rounded shadow-sm" alt="">
+        </a>
+        <figcaption class="mt-2">
+          <a href="${url}" class="h5" data-gallery="${esc(gallery.slug)}">${esc(gallery.title)}</a>
+        </figcaption>
+      </figure>`;
   }
 
   showGallery(gallery, updateHash) {
