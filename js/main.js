@@ -2,8 +2,7 @@ import { Blog } from './blog.js';
 import { Galleries } from './gallery.js';
 
 const galleries = new Galleries({
-  index: 'js/gallery.json',
-  url: 'img/gallery/',
+  apiUrl: 'https://associated-wendye-vstoykov-1ab75c6b.koyeb.app/gallery/',
   element: '#galleries_list',
   title: '#gallery_title',
   backButtons: '.backToGalleries',

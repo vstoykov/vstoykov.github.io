@@ -1,45 +1,52 @@
 import { esc, el, fadeIn } from './utils.js';
 
 class Gallery {
-  constructor(data) {
-    this.index = data.index;
+  constructor(galleries, data) {
+    this.galleries = galleries;
     this.slug = data.slug;
-    this.url = data.url;
     this.title = data.title;
+    this.cover = data.cover || '';
     this.element = null;
     this.id = 'gallery-' + this.slug;
-    this.pictures = data.pictures.map((name) => ({
-      src: this.url + name,
-      title: name.replace(/[_\-]/g, ' ').split('.')[0],
-      thumb: {
-        src: this.url + 'thumbs/' + name
-      }
-    }));
+    this.pictures = null;
+    this.rendered = false;
   }
 
   getThumbnailUrl() {
-    return this.pictures.length ? this.pictures[0].thumb.src : '';
+    return this.cover;
+  }
+
+  async load() {
+    if (this.pictures) {
+      return;
+    }
+    const response = await fetch(this.galleries.apiUrl + this.slug + '.json');
+    if (!response.ok) {
+      throw new Error(response.status);
+    }
+    this.pictures = ((await response.json()).data || {}).pictures || [];
   }
 
   getElement() {
     if (!this.element) {
-      this.element = el(this.renderHtml());
+      this.element = el(`<div class="card-columns" id="${esc(this.id)}">`);
       this.element.style.display = 'none';
-      this.index.element.after(this.element);
-      new VenoBox({selector: '#' + CSS.escape(this.id) + ' a[data-gall]'});
+      this.galleries.element.after(this.element);
     }
     return this.element;
   }
 
-  renderHtml() {
-    return `<div class="card-columns" id="${esc(this.id)}">${this.pictures.map((picture) => this.pictureHtml(picture)).join('')}</div>`;
+  render() {
+    this.element.innerHTML = this.pictures.map((picture) => this.pictureHtml(picture)).join('');
+    new VenoBox({selector: '#' + CSS.escape(this.id) + ' a[data-gall]'});
+    this.rendered = true;
   }
 
   pictureHtml(picture) {
     return `
       <figure>
-        <a class="card img-fluid" href="${esc(picture.src)}" title="${esc(picture.title)}" data-gall="${esc(this.slug)}">
-          <img src="${esc(picture.thumb.src)}" alt="${esc(picture.title)}" class="card-img-top">
+        <a class="card img-fluid" href="${esc(picture.image)}" title="${esc(picture.title)}" data-gall="${esc(this.slug)}">
+          <img src="${esc(picture.thumb)}" alt="${esc(picture.title)}" class="card-img-top">
         </a>
       </figure>`;
   }
@@ -48,6 +55,7 @@ class Gallery {
 export class Galleries {
   constructor(options) {
     this.options = options || {};
+    this.apiUrl = this.options.apiUrl;
     this.items = [];
     this.element = document.querySelector(this.options.element);
     this.title = document.querySelector(this.options.title);
@@ -76,18 +84,12 @@ export class Galleries {
 
   async loadData() {
     try {
-      const response = await fetch(this.options.index);
+      const response = await fetch(this.apiUrl + 'index.json');
       if (!response.ok) {
         throw new Error(response.status);
       }
-      const data = await response.json();
-      this.items = Object.keys(data).map((slug) => new Gallery({
-        index: this,
-        slug: slug,
-        url: this.options.url + slug + '/',
-        title: data[slug].title,
-        pictures: data[slug].pictures
-      }));
+      const data = (await response.json()).data || [];
+      this.items = data.map((item) => new Gallery(this, item));
       this.render();
       this.handleHash();
     } catch {
@@ -119,12 +121,9 @@ export class Galleries {
 
   galleryCardHtml(gallery) {
     const url = `${this.hashPrefix}/${gallery.slug}`;
-    const thumb = gallery.pictures.length
-      ? `<img src="${esc(gallery.getThumbnailUrl())}" class="card-img-top" alt="">`
-      : '';
     return `
       <div class="card">
-        <a href="${url}" data-gallery="${esc(gallery.slug)}">${thumb}</a>
+        <a href="${url}" data-gallery="${esc(gallery.slug)}"><img src="${esc(gallery.getThumbnailUrl())}" class="card-img-top" alt=""></a>
         <div class="card-body text-center">
           <a href="${url}" class="h4" data-gallery="${esc(gallery.slug)}">${esc(gallery.title)}</a>
         </div>
@@ -133,10 +132,11 @@ export class Galleries {
 
   showGallery(gallery, updateHash) {
     const galleryElement = gallery.getElement();
+    if (!gallery.rendered) {
+      this.renderGallerySkeleton(galleryElement);
+    }
     this.element.style.display = 'none';
     galleryElement.style.display = '';
-    fadeIn(galleryElement);
-    window.scrollTo(0, 0);
     this.title.textContent = gallery.title;
     this.breadcrumb.querySelector('.breadcrumb-item.active').textContent = gallery.title;
     this.breadcrumb.style.visibility = 'visible';
@@ -144,6 +144,22 @@ export class Galleries {
     if (updateHash !== false) {
       window.history.pushState(null, null, `${this.hashPrefix}/${gallery.slug}`);
     }
+    gallery.load()
+      .then(() => {
+        if (!gallery.rendered) {
+          gallery.render();
+        }
+        fadeIn(galleryElement);
+      })
+      .catch(() => {
+        galleryElement.innerHTML = '<div class="alert alert-danger" role="alert">The gallery could not be loaded.</div>';
+      });
+    window.scrollTo(0, 0);
+  }
+
+  renderGallerySkeleton(galleryElement) {
+    galleryElement.innerHTML = Array.from({length: 6}, () =>
+      '<figure aria-hidden="true"><div class="skeleton" style="height: 14rem"></div></figure>').join('');
   }
 
   listIndex(updateHash) {
