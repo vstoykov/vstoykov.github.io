@@ -17,11 +17,12 @@
   <style>
     body > footer {position: fixed; bottom: 0; left: 0; right: 0; width: 100%; z-index: -1;}
     .tab-pane > h2 {margin-top: 1.5rem;}
-    .card-columns {display: flex; flex-wrap: wrap; gap: 1rem; padding-left: 0;}
+    .card-columns {display: flex; flex-wrap: wrap; gap: 1.5rem; padding-left: 0;}
     .card-columns > * {flex: 0 1 calc(33.333% - 1rem);}
     @media (max-width: 768px) {
       .card-columns > * {flex: 0 1 100%;}
     }
+    .card-columns > figure {min-height: 150px;}
     .card.img-fluid {min-height: 100px;}
     .blog-entry-content img {max-width: 100%; height: auto;}
     .blog-entry-content pre {overflow-x: auto;}

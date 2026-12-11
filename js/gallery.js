@@ -46,7 +46,7 @@ class Gallery {
     return `
       <figure>
         <a class="card img-fluid" href="${esc(picture.image)}" title="${esc(picture.title)}" data-gall="${esc(this.slug)}">
-          <img src="${esc(picture.thumb)}" alt="${esc(picture.title)}" class="card-img-top">
+          <img src="${esc(picture.thumb)}" alt="${esc(picture.title)}" class="card-img-top shadow-sm">
         </a>
       </figure>`;
   }
